@@ -1,0 +1,10 @@
+# 构建产物 / 缓存
+build/
+.gradle/
+*.apk
+*.zip
+# 本机 SDK 路径配置（非源码，因人而异）
+local.properties
+# 系统/IDE
+.DS_Store
+.idea/
