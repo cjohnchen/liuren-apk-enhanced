@@ -542,6 +542,10 @@ function rulesFor(lvl){
   const out=picked.join('\n');
   return out.length>core.length?out:core;
 }
+function hasRushou(text){
+  const head=String(text||'').slice(0,1200);
+  return /形\s*[＝=]/.test(head)&&/(落事|人位)/.test(head)&&/字象/.test(head)&&/(动势|断\s*[＝=])/.test(head);
+}
 function sysPrompt(){
   const lvl=$('promptLevel').value||'core';
   const rules=rulesFor(lvl);
@@ -559,7 +563,15 @@ async function ask(text){
     // 思考模式：deepseek-flash 支持 thinking 参数
     const th=$('think').value; body.thinking={type: th==='true'?'enabled':'disabled'};
     const resp=await Bridge.call({url:'https://api.deepseek.com/chat/completions',key,body});
-    const answer=resp; chat.push({role:'assistant',content:answer});
+    let answer=resp;
+    if(!hasRushou(answer)){
+      try{
+        const fixBody=Object.assign({},body,{messages:[{role:'system',content:sysPrompt()},...chat.slice(-12),{role:'assistant',content:answer},{role:'user',content:'上面的断课没有以「入手八行」开头。请保留原判断，按同一格式整篇重写：正文第一段必须先写「入手八行」（每项一行，写在「总体判断」之前）：形＝…｜落事：问事＝…｜现况＝…｜人位＝…｜类核验＝…｜字象（逐字落位：字→门×类→象｜取舍；未识写未识）＝…｜象＝…｜动势→断＝…｜办法＝…（指到盘上某形）。形写不出＝停：只回「形未出，缺：…」不出结论；类神不得写在形前；象必须是一句「谁 对 谁 做了什么」白话句。只输出重写后的全文，不要解释。'}]});
+        const fixed=await Bridge.call({url:'https://api.deepseek.com/chat/completions',key,body:fixBody});
+        if(fixed&&hasRushou(fixed)) answer=fixed.trim();
+      }catch(e){}
+    }
+    chat.push({role:'assistant',content:answer});
     bubble.querySelector('.who').textContent='AI'; bubble.querySelector('.bubble').textContent=answer;
     bubble.querySelector('.bubble').classList.add('md');
   }catch(e){ bubble.querySelector('.who').textContent='错误'; bubble.querySelector('.bubble').textContent='请求失败：'+e.message; }

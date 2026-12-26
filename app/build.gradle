@@ -2,7 +2,7 @@ plugins { id 'com.android.application' }
 android {
     namespace 'com.liuren.apk'
     compileSdk 34
-    defaultConfig { applicationId 'com.liuren.apk.enhanced'; minSdk 24; targetSdk 34; versionCode 43; versionName '4.2.1-enhanced-20261226' }
+    defaultConfig { applicationId 'com.liuren.apk.enhanced'; minSdk 24; targetSdk 34; versionCode 44; versionName '4.2.2-enhanced-20261226' }
     buildTypes { release { minifyEnabled false; debuggable false } }
     compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
 }
