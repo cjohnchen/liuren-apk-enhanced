@@ -440,7 +440,7 @@ function formMeta(p){
   const ck=($('clock')&&$('clock').value)||'';
   const val=id=>(($(id)&&$(id).value)||'').trim();
   return {sizhu:{year:val('sYear'),month:val('sMonth'),day:p.day,hour:val('sHour')},
-    date:(sd?sd+(ck?' '+ck:''):''), solarDate:sd, sex:val('sex')||'男'};
+    date:(sd?sd+(ck?' '+ck:''):''), solarDate:sd, clock:ck, sex:val('sex')||'男'};
 }
 function shaBar(p){
   return L.D.map(z=>p.shensha[z]&&p.shensha[z].length?`<b>${z}</b>${p.shensha[z].map(x=>x[0]).join('·')}`:'').filter(Boolean).join('　');
@@ -576,8 +576,14 @@ function updateChatHeader(){
   if(!curPan){ t.textContent='尚未起课'; s.textContent='先到「起课」排盘；断完可直接存盘'; return; }
   const gateRaw=($('gate')&&$('gate').value||'').trim();
   const q=($('question')&&$('question').value||'').trim();
-  t.textContent=curPan.day+'日 · '+curPan.jiang+'将 · '+curPan.shi+'时'+(gateRaw?' · '+gateRaw.replace(/门$/,'')+'门':'');
+  const sz=(curMeta&&curMeta.sizhu)||{};
+  const szTxt=[sz.year,sz.month,curPan.day,sz.hour].filter(Boolean).join(' ');
+  t.textContent=(szTxt?szTxt+' · ':(curPan.day+'日 · '))+curPan.jiang+'将 · '+curPan.shi+'时'
+    +(curPan.ming?' · 本命'+curPan.ming:'')+(curPan.nian?' 行年'+curPan.nian:'')
+    +(gateRaw?' · '+gateRaw.replace(/门$/,'')+'门':'');
   const parts=[];
+  const dt=(curMeta&&curMeta.solarDate)?curMeta.solarDate+((curMeta&&curMeta.clock)?' '+curMeta.clock:''):'';
+  if(dt) parts.push('时间：'+dt);
   if(curPan.mode) parts.push('课体：'+curPan.mode);
   if(curPan.kong) parts.push('旬空：'+curPan.kong);
   if(q) parts.push(q.length>26?q.slice(0,26)+'…':q);
@@ -854,7 +860,13 @@ function panText(p){ if(!p)return'';
   const gateRaw=($('gate')&&$('gate').value||'').trim();
   const gate=gateRaw?gateRaw.replace(/门$/,'')+'门':'';
   const q=($('question')&&$('question').value||'').trim();
-  return `【盘面】${p.day}日 ${p.jiang}将 ${p.shi}时 月建${p.jian}${p.year?' 太岁'+p.year:''} 旬空${p.kong} 旬首${p.xun}${gate?'　门：'+gate:''}${q?'\n所占：'+q:''}\n四课：${p.sike.map(gz).join('/')}（天将：${p.sike.map(x=>x.jiang).join('/')}）\n三传：${p.chuan.map(x=>gz(x)+'('+x.jiang+'·'+x.lq+')').join(' → ')}　取法：${p.mode}　格：${hitNames(p,16)}\n本命${p.ming}上见${gz(p.benming.shang)}　行年${p.nian}上见${gz(p.xingnian.shang)}\n九宫(地盘位→天盘干支·天将)：${['巳','午','未','申','辰','酉','卯','戌','寅','丑','子','亥'].map(d=>d+'→'+gz({zhi:p.tianpan[d]})+p.jiangbu.map[p.tianpan[d]]).join(' ')}\n神煞：${L.D.map(z=>p.shensha[z]?.length?z+'['+p.shensha[z].map(s=>s[0]).join('·')+']':'').filter(Boolean).join(' ')}`; }
+  const meta=curMeta||{}, sz=meta.sizhu||{};
+  const four=[sz.year,sz.month,p.day,sz.hour].filter(Boolean).join(' ');
+  const dstr=((meta.solarDate||'')+(meta.clock?' '+meta.clock:'')).trim();
+  const orig=[dstr?'时间：'+dstr:'',four?'四柱：'+four:''].filter(Boolean).join('　');
+  const mingTxt=p.ming?('本命'+p.ming+'上见'+gz(p.benming&&p.benming.shang)):'本命未给';
+  const nianTxt=p.nian?('行年'+p.nian+'上见'+gz(p.xingnian&&p.xingnian.shang)):'行年未给';
+  return `【盘面】${orig?orig+'　':''}${p.day}日 ${p.jiang}将 ${p.shi}时 月建${p.jian}${p.year?' 太岁'+p.year:''} 旬空${p.kong} 旬首${p.xun}${gate?'　门：'+gate:''}${q?'\n所占：'+q:''}\n四课：${p.sike.map(gz).join('/')}（天将：${p.sike.map(x=>x.jiang).join('/')}）\n三传：${p.chuan.map(x=>gz(x)+'('+x.jiang+'·'+x.lq+')').join(' → ')}　取法：${p.mode}　格：${hitNames(p,16)}\n${mingTxt}　${nianTxt}\n九宫(地盘位→天盘干支·天将)：${['巳','午','未','申','辰','酉','卯','戌','寅','丑','子','亥'].map(d=>d+'→'+gz({zhi:p.tianpan[d]})+p.jiangbu.map[p.tianpan[d]]).join(' ')}\n神煞：${L.D.map(z=>p.shensha[z]?.length?z+'['+p.shensha[z].map(s=>s[0]).join('·')+']':'').filter(Boolean).join(' ')}`; }
 /* 判据库：core=核心判据（全部发）；full=核心判据＋标准判据全量按门追加
  * 45／46／47 方法正文原本在核心库后段（47 在 63%、46 在 96%），发卷时上移到「〇之前」之后、骨架总览之前，两种模式都靠前可见 */
 function rulesFor(lvl){
@@ -1458,7 +1470,15 @@ function askLearnEntry(r){
 function askLearnCase(c){
   if(!c) return;
   closeLayer();
-  fillLearn('请讲解案例【'+(c.src||'')+' '+(c.id||'')+'】'+(c.q||'')+'（'+(c.day||'')+'日 '+(c.jiang||'')+'将 '+(c.shi||'')+'时'+(c.keti?' · '+c.keti:'')+'）；并指出对应的课格、判据与同类案例。');
+  const ri=replayInfo(c);
+  const bits=[];
+  const t=((ri.date||'')+(ri.clock?' '+ri.clock:'')).trim(); if(t) bits.push('原盘时间'+t);
+  const sz=[ri.sizhu.year,ri.sizhu.month,ri.day,ri.sizhu.hour].filter(Boolean).join(' ');
+  if(sz) bits.push('四柱'+sz);
+  bits.push((ri.day||'')+'日 '+(ri.jiang||'')+'将 '+(ri.shi||'')+'时'+(ri.jian?' 月建'+ri.jian:''));
+  if(ri.ming||ri.nian) bits.push('年命：'+(ri.ming?'本命'+ri.ming:'')+(ri.ming&&ri.nian?'，':'')+(ri.nian?'行年'+ri.nian:''));
+  if(ri.gate) bits.push('原门：'+(ri.gate==='胎产'?'胎产门':ri.gate+'门'));
+  fillLearn('请讲解案例【'+(c.src||'')+' '+(c.id||'')+'】'+(c.q||'')+'（'+bits.join('；')+'）；并指出对应的课格、判据与同类案例。');
 }
 async function learnAsk(q){
   q=String(q||'').trim();
@@ -1591,23 +1611,168 @@ function bindList(listEl,detailEl,bodyEl,backEl,getCur,kbBtnId){
     $(detailEl).style.display='block'; $(listEl).style.display='none';
   });
 }
+/* ===== 古案复盘：还原原盘时间、四柱、年命、门 ===== */
+const RE_GZ=/^[甲乙丙丁戊己庚辛壬癸][子丑寅卯辰巳午未申酉戌亥]$/;
+const GZ_SRC='[甲乙丙丁戊己庚辛壬癸][子丑寅卯辰巳午未申酉戌亥]';
+const ZHI_SRC='[子丑寅卯辰巳午未申酉戌亥]';
+const ZODIAC_ZHI={鼠:'子',牛:'丑',虎:'寅',兔:'卯',龙:'辰',蛇:'巳',马:'午',羊:'未',猴:'申',鸡:'酉',狗:'戌',猪:'亥'};
+const HOUR_GAN_BASE={甲:0,己:0,乙:2,庚:2,丙:4,辛:4,丁:6,壬:6,戊:8,癸:8};
+function cleanGZ(s){ s=String(s||'').replace(/[年月日时]/g,'').trim(); return RE_GZ.test(s)?s:''; }
+function hourGZOf(day,shi){ const g=cleanDay(day)[0], z=cleanZhi(shi); if(!g||!z) return ''; const b=HOUR_GAN_BASE[g]; return b==null?'':(L.GAN[(b+L.D.indexOf(z))%10]+z); }
+function normGateVal(g){ g=String(g||'').replace(/门$/,'').trim(); return g==='胎'?'胎产':g; }
+function setGateSelect(v){
+  const gsel=$('gate'); if(!gsel) return '';
+  const val=normGateVal(v);
+  if(val&&!Array.from(gsel.options).some(o=>o.value===val)){
+    const op=document.createElement('option'); op.value=val; op.textContent=val+'（自定义）'; gsel.appendChild(op);
+  }
+  gsel.value=val; return val;
+}
+function caseOrigin(c){
+  c=c||{};
+  const text=String(c.text||''), head=text.slice(0,1600);
+  const day=cleanDay(c.day);
+  const out={sizhu:{year:'',month:'',day:day,hour:''},date:'',clock:'',ming:'',nian:'',sex:'',jian:'',jiang:cleanZhi(c.jiang)||'',shi:cleanZhi(c.shi)||'',gate:normGateVal(c.gate)};
+  /* 四柱：结构化 sizhu / 干支:八字 / 四柱行 / 单列年月日时 */
+  let cands=[];
+  const cs=String(c.sizhu||'').match(new RegExp(GZ_SRC,'g'));
+  if(cs&&cs.length>=4) cands.push(cs.slice(0,4));
+  let m=head.match(new RegExp('干支[：:]\\s*((?:'+GZ_SRC+'){4})'));
+  if(m){ const s=m[1]; cands.push([s.slice(0,2),s.slice(2,4),s.slice(4,6),s.slice(6,8)]); }
+  const re4=new RegExp('('+GZ_SRC+')(?:[年月日时])?[\\s　]+('+GZ_SRC+')(?:[年月日时])?[\\s　]+('+GZ_SRC+')(?:[年月日时])?[\\s　]+('+GZ_SRC+')(?:[年月日时])?','g');
+  while((m=re4.exec(head))) cands.push([m[1],m[2],m[3],m[4]]);
+  let sz=null;
+  for(const a of cands){ if(a[2]===day){ sz=a.slice(); break; } }
+  if(!sz&&cands.length) sz=cands[0].slice();
+  let monthZhi='';
+  if(sz){ out.sizhu={year:sz[0],month:sz[1],day:sz[2]||day,hour:sz[3]}; monthZhi=sz[1][1]; }
+  if(!out.sizhu.year){ m=head.match(new RegExp('('+GZ_SRC+')年')); if(m) out.sizhu.year=m[1]; }
+  if(!out.sizhu.month){ m=head.match(new RegExp('('+GZ_SRC+')月')); if(m) out.sizhu.month=m[1]; }
+  if(!monthZhi){ m=head.match(new RegExp('('+ZHI_SRC+')月')); if(m) monthZhi=m[1]; }
+  if(!out.sizhu.day){ m=head.match(new RegExp('('+GZ_SRC+')日')); if(m) out.sizhu.day=m[1]; else out.sizhu.day=day; }
+  if(!out.sizhu.hour){ m=head.match(new RegExp('('+GZ_SRC+')时')); if(m) out.sizhu.hour=m[1]; }
+  if(!out.shi&&out.sizhu.hour) out.shi=out.sizhu.hour[1];
+  if(!out.shi){ m=head.match(new RegExp('('+ZHI_SRC+')时')); if(m) out.shi=m[1]; }
+  if(!out.sizhu.hour&&out.sizhu.day&&out.shi) out.sizhu.hour=hourGZOf(out.sizhu.day,out.shi);
+  out.jian=cleanZhi(c.jian)||monthZhi||'';
+  /* 公历日期与时刻 */
+  let dm=head.match(/时间[：:]\s*(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})(?:[ T]+(\d{1,2})[:：时](\d{1,2})?)?/);
+  if(!dm) dm=head.match(/(\d{4})\s*年\s*(\d{1,2})\s*月\s*(\d{1,2})\s*日(?:\s*(?:上午|下午)?\s*(\d{1,2})\s*[时:：点]\s*(\d{0,2})\s*分?)?/);
+  if(!dm) dm=head.match(/(\d{4})-(\d{1,2})-(\d{1,2})(?:\s+(\d{1,2}):(\d{1,2}))?/);
+  if(!dm && c.date) dm=String(c.date).match(/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})(?:[ T]+(\d{1,2}):(\d{1,2}))?/);
+  if(dm){
+    out.date=dm[1]+'-'+pad2n(+(dm[2]))+'-'+pad2n(+(dm[3]));
+    if(dm[4]!=null&&String(dm[4])!=='') out.clock=pad2n(+dm[4])+':'+pad2n(+(dm[5]||0));
+  }
+  /* 年命：男女命/本命/行年（正文优先，q 次之） */
+  const q=[String(c.q||''),String(c.question||'')].join(' ');
+  const GZopt='(?:'+GZ_SRC+')?';
+  let mm;
+  if((mm=head.match(new RegExp('([男女])命\\s*[：:]?\\s*(?:为|是)?\\s*'+GZopt+'('+ZHI_SRC+')')))){ out.sex=mm[1]; out.ming=mm[2]; }
+  if(!out.ming && (mm=head.match(new RegExp('本命\\s*[：:]?\\s*(?:为|是|在)?\\s*(?:\\d{4}\\s*年\\s*)?'+GZopt+'('+ZHI_SRC+')')))) out.ming=mm[1];
+  if(!out.ming && (mm=head.match(/本命\s*属\s*([鼠牛虎兔龙蛇马羊猴鸡狗猪])/))) out.ming=ZODIAC_ZHI[mm[1]]||'';
+  if((mm=head.match(new RegExp('行年\\s*[：:]\\s*占人\\s*'+GZopt+'('+ZHI_SRC+')命\\s*'+GZopt+'('+ZHI_SRC+')年')))){ if(!out.ming) out.ming=mm[1]; out.nian=mm[2]; }
+  if(!out.nian && (mm=head.match(new RegExp('行年\\s*[：:]?\\s*(?:为|是|在|到)?\\s*'+GZopt+'('+ZHI_SRC+')')))) out.nian=mm[1];
+  if(!out.nian && (mm=head.match(new RegExp('[男女]命\\s*[：:]?\\s*'+GZopt+'('+ZHI_SRC+')命\\s*'+GZopt+'('+ZHI_SRC+')年')))){ if(!out.ming) out.ming=mm[1]; out.nian=mm[2]; }
+  if(!out.nian && out.ming && (mm=head.match(new RegExp('命\\s*('+ZHI_SRC+')年')))) out.nian=mm[1];
+  if(!out.ming && (mm=q.match(new RegExp(GZopt+'('+ZHI_SRC+')命')))) out.ming=mm[1];
+  if(!out.ming && (mm=q.match(new RegExp('本命\\s*[：:]?\\s*'+GZopt+'('+ZHI_SRC+')')))) out.ming=mm[1];
+  if(!out.ming && (mm=q.match(/本命\s*属\s*([鼠牛虎兔龙蛇马羊猴鸡狗猪])/))) out.ming=ZODIAC_ZHI[mm[1]]||'';
+  if(!out.ming && (mm=q.match(new RegExp('属\\s*('+ZHI_SRC+')')))) out.ming=mm[1];
+  if(!out.ming && (mm=q.match(/属\s*([鼠牛虎兔龙蛇马羊猴鸡狗猪])/))) out.ming=ZODIAC_ZHI[mm[1]]||'';
+  if(!out.nian && (mm=q.match(new RegExp('行年\\s*[：:]?\\s*'+GZopt+'('+ZHI_SRC+')')))) out.nian=mm[1];
+  if(!out.nian && out.ming && (mm=q.match(new RegExp(ZHI_SRC+'命\\s*'+GZopt+'('+ZHI_SRC+')年')))) out.nian=mm[1];
+  if(!out.sex){
+    if((mm=head.match(/([男女])\s*(?:命|人)?\s*(?:\d+\s*岁|占|问|求测)/))) out.sex=mm[1];
+    else if((mm=q.match(/([男女])(?:命|占|问|求测|人)/))) out.sex=mm[1];
+  }
+  /* 我的案例旧存盘：盘面文字里能还原月建/年命/门/太岁 */
+  if(!out.jian && (mm=head.match(new RegExp('月建('+ZHI_SRC+')')))) out.jian=mm[1];
+  if(!out.ming && (mm=head.match(new RegExp('本命('+ZHI_SRC+')上见')))) out.ming=mm[1];
+  if(!out.nian && (mm=head.match(new RegExp('行年('+ZHI_SRC+')上见')))) out.nian=mm[1];
+  return out;
+}
+function replayInfo(c){
+  c=c||{};
+  const ex=caseOrigin(c);
+  const ri={day:cleanDay(c.day)||ex.sizhu.day,jiang:cleanZhi(c.jiang)||ex.jiang,shi:cleanZhi(c.shi)||ex.shi,
+    jian:cleanZhi(c.jian)||ex.jian,ming:cleanZhi(c.ming)||ex.ming,nian:cleanZhi(c.nian)||ex.nian,
+    sex:(c.sex==='女'||ex.sex==='女')?'女':((c.sex==='男'||ex.sex==='男')?'男':''),
+    gate:normGateVal(c.gate)||ex.gate,birthYear:String(c.birthYear||''),
+    date:'',clock:'',year:'',sizhu:{year:'',month:'',day:'',hour:''}};
+  const cs=String(c.sizhu||'').match(new RegExp(GZ_SRC,'g'));
+  if(cs&&cs.length>=4) ri.sizhu={year:cs[0],month:cs[1],day:cs[2],hour:cs[3]};
+  if(!ri.sizhu.year) ri.sizhu.year=cleanGZ(c.sizhuYear)||ex.sizhu.year||'';
+  if(!ri.sizhu.month) ri.sizhu.month=cleanGZ(c.sizhuMonth)||ex.sizhu.month||'';
+  if(!ri.sizhu.day) ri.sizhu.day=cleanGZ(c.sizhuDay)||ex.sizhu.day||ri.day||'';
+  if(!ri.sizhu.hour) ri.sizhu.hour=cleanGZ(c.sizhuHour)||ex.sizhu.hour||'';
+  if(!ri.day) ri.day=ri.sizhu.day||'';
+  if(!ri.sizhu.day) ri.sizhu.day=ri.day;
+  if(!ri.sizhu.hour&&ri.day&&ri.shi) ri.sizhu.hour=hourGZOf(ri.day,ri.shi);
+  let dtxt=String(c.date||c.solarDate||'').trim();
+  if(dtxt){
+    const dm=dtxt.match(/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})(?:[ T]+(\d{1,2}):(\d{1,2}))?/);
+    if(dm){ ri.date=dm[1]+'-'+pad2n(+(dm[2]))+'-'+pad2n(+(dm[3])); if(dm[4]!=null) ri.clock=pad2n(+dm[4])+':'+pad2n(+(dm[5]||0)); }
+  }
+  if(!ri.date) ri.date=ex.date;
+  if(!ri.clock) ri.clock=String(c.clock||'').trim()||ex.clock;
+  ri.year=cleanZhi(c.year||c.taishui)||'';
+  if(!ri.year&&ri.sizhu.year) ri.year=ri.sizhu.year[1];
+  if(!ri.year){ const yy=String(c.text||'').match(new RegExp('太岁('+ZHI_SRC+')')); if(yy) ri.year=yy[1]; }
+  if(!ri.gate){ const gg=String(c.text||'').match(/门：([^\s　\n]+?门)/); if(gg) ri.gate=normGateVal(gg[1]); }
+  if(!ri.jian&&ri.sizhu.month) ri.jian=ri.sizhu.month[1];
+  if(!ri.jian) ri.jian=ri.jiang||'';
+  if(!ri.sex) ri.sex='男';
+  return ri;
+}
+function caseOriginText(ri){
+  const parts=[];
+  const t=((ri.date||'')+(ri.clock?' '+ri.clock:'')).trim();
+  if(t) parts.push('原盘时间：'+t);
+  const sz=[ri.sizhu.year,ri.sizhu.month,ri.day,ri.sizhu.hour].filter(Boolean).join(' ');
+  if(sz) parts.push('四柱：'+sz);
+  const jj=[ri.jiang?ri.jiang+'将':'',ri.shi?ri.shi+'时':'',ri.jian?'月建'+ri.jian:''].filter(Boolean).join(' ');
+  if(jj) parts.push(jj);
+  if(ri.ming||ri.nian) parts.push('年命：'+(ri.ming?'本命'+ri.ming:'')+(ri.ming&&ri.nian?'，':'')+(ri.nian?'行年'+ri.nian:''));
+  if(ri.gate) parts.push('原门：'+(ri.gate==='胎产'?'胎产门':ri.gate+'门'));
+  return parts.join('；');
+}
+function fillCaseForm(c){
+  const ri=replayInfo(c);
+  if(!ri.day||!ri.jiang||!ri.shi) return {ok:false,ri};
+  $('day').value=ri.day; $('jiang').value=ri.jiang; $('hour').value=ri.shi;
+  $('jian').value=ri.jian||ri.jiang;
+  $('sYear').value=ri.sizhu.year||''; $('sMonth').value=ri.sizhu.month||'';
+  $('sHour').value=ri.sizhu.hour||hourGZOf(ri.day,ri.shi);
+  $('date').value=ri.date||''; $('clock').value=ri.clock||'';
+  if(typeof syncDatePickers==='function') syncDatePickers();
+  if($('ming')) $('ming').value=ri.ming||'';
+  if($('nian')) $('nian').value=ri.nian||'';
+  if($('year')) $('year').value=ri.year||'';
+  if($('sex')) $('sex').value=ri.sex==='女'?'女':'男';
+  if($('birthYear')) $('birthYear').value=ri.birthYear||'';
+  setGateSelect(ri.gate);
+  GZ_IDS.forEach(id=>{ const el=$(id); if(el)el.parentElement.classList.add('hand'); });
+  setSrc('手排',ri.clock,ri.shi);
+  if(!ri.nian && ri.ming && ri.year){ try{ autoNian(); }catch(e){} } // 原案缺行年：按本命+太岁+性别推
+  ri.ming=($('ming')&&$('ming').value||'').trim();
+  ri.nian=($('nian')&&$('nian').value||'').trim();
+  ri.year=($('year')&&$('year').value||'').trim();
+  ri.jian=($('jian')&&$('jian').value||'').trim()||ri.jian;
+  ri.gate=($('gate')&&$('gate').value||'').trim()||ri.gate;
+  return {ok:true,ri};
+}
 /* 把古案排成盘并回填起课表单 */
 function loadCaseToPan(c){
-  const day=cleanDay(c.day), j=cleanZhi(c.jiang), s=cleanZhi(c.shi), jian=cleanZhi(c.jian)||j;
-  if(!day||!j||!s){ alert('此案缺日/将/时，无法排盘（原案：'+(c.day||'')+' '+(c.jiang||'')+' '+(c.shi||'')+'）'); return; }
-  $('day').value=day; $('jiang').value=j; $('hour').value=s;
-  $('jian').value=jian; // 有原案月建则用原月建；没有则以将占位（仅影响旺衰，四课三传不受影响）
-  const ratBase={甲:0,己:0,乙:2,庚:2,丙:4,辛:4,丁:6,壬:6,戊:8,癸:8}[day[0]]||0;
-  $('sHour').value=L.GAN[(ratBase+L.D.indexOf(s))%10]+s;
-  $('sYear').value=''; $('sMonth').value='';
-  GZ_IDS.forEach(id=>{ const el=$(id); if(el)el.parentElement.classList.add('hand'); });
-  setSrc('手排');
-  $('ming').value=''; $('nian').value=''; $('year').value='';
-  $('question').value='【重断古案 '+c.id+'】'+(c.q||'')+'\n原案：'+c.day+' '+c.jiang+'将 '+c.shi+'时';
+  const f=fillCaseForm(c); const ri=f.ri;
+  if(!f.ok){ alert('此案缺日/将/时，无法排盘（原案：'+(c.day||'')+' '+(c.jiang||'')+' '+(c.shi||'')+'）'); return; }
+  const day=ri.day, j=ri.jiang, s=ri.shi, jian=ri.jian||j;
+  $('question').value='【重断古案 '+(c.id||'')+'】'+(c.q||'')+'\n'+caseOriginText(ri);
   saveForm();
   try{
-    curPan=L.paiPan({day,jiang:j,shi:s,jian:jian});
-    curMeta={sizhu:{year:'',month:'',day:day,hour:''},date:'古案 '+c.id,sex:'男'};
+    curPan=L.paiPan({day,jiang:j,shi:s,jian:jian,year:ri.year,ming:ri.ming,nian:ri.nian});
+    curMeta={sizhu:{year:ri.sizhu.year,month:ri.sizhu.month,day:day,hour:ri.sizhu.hour},
+      date:(ri.date?ri.date+(ri.clock?' '+ri.clock:''):'古案 '+(c.id||'')),solarDate:ri.date||'',clock:ri.clock||'',sex:ri.sex||'男'};
     paintPan();
     findSameCases(true); renderKbHit(curPan);
   }catch(e){ alert('排盘失败：'+e.message); return; }
@@ -1663,25 +1828,26 @@ function renderCaseChat(el,chatArr){
 /* 用案例的盘从零重新断课（不接续旧对话） */
 function redoCase(c){
   if(!c) return;
-  const p={day:String(c.day||'').replace('日',''),jiang:c.jiang||'',shi:c.shi||'',
-    jian:cleanZhi(c.jian)||($('jian')&&$('jian').value||'').trim(),year:'',ming:'',nian:''};
-  // 尽量恢复月建：优先用案例原月建，取不到再读表单/将位兜底，保证能起课
-  if(!L.D.includes(p.jian)) p.jian=p.jiang;
+  const f=fillCaseForm(c); const ri=f.ri;
+  if(!f.ok){ alert('此案缺日/将/时，无法重断'); return; }
   try{
-    const pan=L.paiPan(p);
+    const pan=L.paiPan({day:ri.day,jiang:ri.jiang,shi:ri.shi,jian:ri.jian||ri.jiang,year:ri.year,ming:ri.ming,nian:ri.nian});
     if(!pan||!pan.sike||!pan.chuan) throw new Error('排盘返回不完整');
     curPan=pan;
-    curMeta={sizhu:{year:'',month:'',day:pan.day,hour:''},date:'重断 '+c.id,sex:'男'};
+    curMeta={sizhu:{year:ri.sizhu.year,month:ri.sizhu.month,day:pan.day,hour:ri.sizhu.hour},
+      date:(ri.date?ri.date+(ri.clock?' '+ri.clock:''):'重断 '+(c.id||'')),solarDate:ri.date||'',clock:ri.clock||'',sex:ri.sex||'男'};
     paintPan();
     findSameCases(true); renderKbHit(pan);
   }catch(e){ alert('恢复此盘失败：'+e.message); return; }
   // 切到对话页，清空旧对话，从所占之事从零重断
   const tab3=document.querySelector('[data-p=p3]'); if(tab3) tab3.click(); else { document.querySelectorAll('.page').forEach(pg=>pg.classList.remove('on')); $('p3').classList.add('on'); }
-  const q=(c.question||c.q||'请按此盘断课').trim()||'请按此盘断课';
+  const base=((c.question||c.q||'请按此盘断课').trim()||'请按此盘断课');
+  const q=base+'\n'+caseOriginText(ri);
   $('question').value=q;
+  saveForm();
   $('input').value='';
   chat=[]; $('chat').innerHTML='';
-  addMsg('我',q);
+  addMsg('我',base);
   window.scrollTo(0,0);
   ask(q);
 }
@@ -1777,6 +1943,15 @@ function normalizeMyCase(c){
     jiang:String(c.jiang||''),
     shi:String(c.shi||''),
     keti:String(c.keti||''),
+    jian:String(c.jian||''),
+    year:String(c.year||c.taishui||''),
+    ming:String(c.ming||''),
+    nian:String(c.nian||''),
+    sex:String(c.sex||''),
+    date:String(c.date||c.solarDate||''),
+    clock:String(c.clock||''),
+    sizhu:String(c.sizhu||''),
+    birthYear:String(c.birthYear||''),
     q:String(c.q||c.question||''),
     question:String(c.question||c.q||''),
     tags:parseTags(c.tags||[]),
@@ -1857,7 +2032,13 @@ function saveCurCase(title,note,msgId){
   const tags=parseTags(($('caseTags')&&$('caseTags').value)||'');
   const verdict=($('caseVerdictSel')&&$('caseVerdictSel').value)||'待验';
   const a=myCases(); const now=Date.now();
+  const meta=curMeta||{}, sz=meta.sizhu||{};
+  const sizhu=[sz.year,sz.month,curPan.day,sz.hour].filter(Boolean).join(' ');
   a.unshift({id:'my:'+now,src:'我的',gate,day:curPan.day,jiang:curPan.jiang,shi:curPan.shi,
+    jian:curPan.jian||'',year:curPan.year||'',ming:curPan.ming||'',nian:curPan.nian||'',
+    sex:meta.sex||($('sex')&&$('sex').value)||'男',
+    date:meta.solarDate||'',clock:meta.clock||($('clock')&&$('clock').value)||'',
+    sizhu,birthYear:($('birthYear')&&$('birthYear').value||'').trim(),
     keti:curPan.mode,q:t,question:($('question')&&$('question').value||'').trim(),
     tags,verdict,createdAt:now,updatedAt:now,
     chat:chat.filter(m=>m&&m.content!=null&&m.role).map(m=>({role:m.role,content:String(m.content)})),
